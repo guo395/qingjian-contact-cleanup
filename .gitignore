@@ -1,3 +1,7 @@
 *.csv
 清简备份-*.json
 node_modules/
+*.exe
+ocr-selftest-result.txt
+v1.1-build/
+清简识别候选*.txt
