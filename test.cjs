@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(__dirname+'/index.html','utf8');
 const core=html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
-const api=vm.runInNewContext(core+';({parseLines,validDate,eligible,makeBatch,validateBackup,csvRows})');
+const api=vm.runInNewContext(core+';({parseLines,validDate,eligible,makeBatch,validateBackup,csvRows,suggestion,batchCandidates,bulkReview})');
 const raw=api.parseLines('甲｜备注｜2026-12-01\n乙','friend','');
 const x={...raw[0],id:'1',verified:true},y={...raw[1],id:'2',verified:true};
 const test=(label,f)=>{f();console.log('PASS '+label)};
@@ -21,5 +21,11 @@ test('备份无效记录拒绝',()=>assert.throws(()=>api.validateBackup({versio
 test('保护对象导入时撤回待办',()=>assert.equal(api.validateBackup({version:1,records:[{...x,status:'queued',action:'delete',protected:true}]})[0].status,'review'));
 test('CSV 表格公式转义',()=>assert.ok(api.csvRows([{...x,name:'=1+1',action:'delete'}]).includes("'=1+1")));
 test('批次包含未核实对象时全批失败',()=>assert.throws(()=>api.makeBatch([x,y],new Set(['1','2']),'delete','2026-12-02')));
+test('营销关键词仅为建议',()=>assert.equal(api.suggestion({...x,name:'示例福利群'}),'marketing'));
+test('保护关键词优先',()=>assert.equal(api.suggestion({...x,name:'同学福利群'}),'protect'));
+test('批量审核要求明确保留期限',()=>assert.throws(()=>api.bulkReview([x],new Set(['1']),'',false,false)));
+test('批量审核可设置无保留期',()=>assert.equal(api.bulkReview([y],new Set(['2']),'',true,false)[0].verified,true));
+test('批量保护阻断后续队列',()=>assert.equal(api.eligible(api.bulkReview([x],new Set(['1']),'',false,true)[0],[x],'2026-12-02'),false));
+test('不能批量修改排队对象',()=>assert.throws(()=>api.bulkReview([{...x,status:'queued',action:'delete'}],new Set(['1']),'',true,false)));
 for(const match of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(match[1]);
 console.log('PASS 所有内联 JS 语法检查');
